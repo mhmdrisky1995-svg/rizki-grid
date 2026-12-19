@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NusantaraTV+ | Streaming TV Online & EPG Interaktif</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- HLS.js untuk memutar stream .m3u8 -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              500: '#E50914', // Netflix-inspired vibrant red
+              600: '#B80710',
+              accent: '#3B82F6',
+            },
+            surface: {
+              950: '#09090B',
+              900: '#121216',
+              850: '#18181D',
+              800: '#222229',
+              700: '#2E2E38',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #09090B;
+      color: #F4F4F5;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121216;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2E2E38;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4B4B5A;
+    }
+
+    /* Hide scrollbar for horizontal category pills */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Pulse animation for LIVE indicator */
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+    .animate-live {
+      animation: pulse-live 1.5s infinite ease-in-out;
+    }
+
+    /* Custom range slider */
+    input[type=range] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 14px;
+      width: 14px;
+      border-radius: 50%;
+      background: #E50914;
+      cursor: pointer;
+      margin-top: -5px;
+      box-shadow: 0 0 8px rgba(229, 9, 20, 0.8);
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 4px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 9999px;
+    }
+
+    /* Player controls fade */
+    .player-wrapper:hover .player-controls,
+    .player-controls.force-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-40 bg-surface-950/90 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 shrink-0 cursor-pointer" onclick="resetToHome()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-rose-700 flex items-center justify-center shadow-lg shadow-brand-500/30">
+          <i data-lucide="tv" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <span class="font-display font-extrabold text-xl tracking-tight text-white">Nusantara<span class="text-brand-500">TV+</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">Smart IPTV</span>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex-1 max-w-md relative">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Cari saluran TV, berita, olahraga..."
+          class="w-full bg-surface-850 border border-white/10 focus:border-brand-500/70 focus:ring-2 focus:ring-brand-500/20 rounded-full pl-10 pr-9 py-2 text-sm text-white placeholder-zinc-400 outline-none transition-all"
+        />
+        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Remote Control Hint (Desktop) -->
+        <div class="hidden xl:flex items-center gap-1.5 text-xs text-zinc-400 bg-surface-850 px-3 py-1.5 rounded-full border border-white/5" title="Gunakan tombol panah Atas/Bawah pada keyboard untuk mengganti saluran">
+          <kbd class="px-1.5 py-0.5 bg-surface-700 rounded text-[10px] text-zinc-200">▲</kbd>
+          <kbd class="px-1.5 py-0.5 bg-surface-700 rounded text-[10px] text-zinc-200">▼</kbd>
+          <span>Ganti Saluran</span>
+        </div>
+
+        <!-- Import M3U Playlist Button -->
+        <button
+          onclick="openImportM3uModal()"
+          class="flex items-center gap-2 bg-surface-800 hover:bg-surface-700 active:scale-95 text-zinc-100 border border-white/10 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-full transition-all cursor-pointer"
+          title="Impor banyak saluran dari teks M3U atau URL playlist .m3u"
+        >
+          <i data-lucide="list-plus" class="w-4 h-4 text-brand-accent"></i>
+          <span class="hidden md:inline">Impor Playlist M3U</span>
+          <span class="md:hidden">Impor M3U</span>
+        </button>
+
+        <!-- Custom M3U8 Modal Button -->
+        <button
+          onclick="openCustomModal()"
+          class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 active:scale-95 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-full shadow-lg shadow-brand-500/25 transition-all cursor-pointer"
+        >
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Tambah M3U8</span>
+          <span class="sm:hidden">M3U8</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
+    <!-- Toast Notification Banner -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- TOP SECTION: VIDEO PLAYER + LIVE CHAT -->
+    <div id="mainTheaterGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6 transition-all duration-300">
+      
+      <!-- LEFT / MAIN: VIDEO PLAYER & CURRENT EPG INFO -->
+      <div id="playerColumn" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
+        
+        <!-- Player Container -->
+        <div id="playerWrapper" class="player-wrapper relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl group select-none">
+          
+          <!-- Native HTML5 Video for HLS & MP4 -->
+          <video id="hlsVideo" class="w-full h-full object-contain bg-black" playsinline crossorigin="anonymous"></video>
+
+          <!-- HD Interactive Broadcast Fallback Canvas (hanya muncul jika stream khusus error/offline) -->
+          <canvas id="fallbackCanvas" class="w-full h-full object-cover hidden"></canvas>
+
+          <!-- Top Overlay Bar inside Player -->
+          <div class="player-controls opacity-0 transition-opacity duration-300 absolute top-0 inset-x-0 p-4 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex items-center justify-between z-20">
+            <div class="flex items-center gap-3">
+              <!-- LIVE Badge -->
+              <div class="flex items-center gap-1.5 bg-brand-500 text-white text-xs font-bold px-2.5 py-1 rounded-md shadow-md">
+                <span class="w-2 h-2 rounded-full bg-white animate-live"></span>
+                <span>LIVE</span>
+              </div>
+              <!-- Stream Mode Badge -->
+              <span id="streamSourceBadge" class="text-xs font-medium px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md text-zinc-200 border border-white/10">
+                HLS • Auto HD
+              </span>
+            </div>
+
+            <!-- Channel Number Watermark -->
+            <div class="flex items-center gap-2 bg-black/50 backdrop-blur-md px-3 py-1 rounded-lg border border-white/10">
+              <span id="playerChannelNumber" class="text-xs font-mono text-zinc-400">CH 01</span>
+              <span class="text-zinc-600">|</span>
+              <span id="playerChannelNameOverlay" class="text-xs font-bold text-white tracking-wide">NASA TV Public HD</span>
+            </div>
+          </div>
+
+          <!-- Center Loading / Buffering Spinner -->
+          <div id="playerLoading" class="hidden absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center z-10">
+            <div class="w-12 h-12 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p id="loadingText" class="text-sm font-medium text-zinc-200">Menghubungkan ke stream video...</p>
+          </div>
+
+          <!-- Click to Unmute / Play Overlay (jika browser memblokir autoplay bersuara) -->
+          <div id="autoplayPrompt" onclick="forcePlayWithSound()" class="hidden cursor-pointer absolute inset-0 bg-black/55 backdrop-blur-xs flex flex-col items-center justify-center z-15">
+            <div class="w-16 h-16 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center shadow-2xl shadow-brand-500/50 transition transform hover:scale-105 mb-3">
+              <i data-lucide="play" class="w-8 h-8 text-white fill-white ml-1"></i>
+            </div>
+            <p class="text-sm font-bold text-white">Klik untuk Memulai Siaran</p>
+            <p class="text-xs text-zinc-300 mt-1">Browser memerlukan interaksi untuk memutar audio</p>
+          </div>
+
+          <!-- Channel Zapping OSD (On-Screen Display saat ganti saluran) -->
+          <div id="channelOsd" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute left-5 top-16 bg-surface-900/90 backdrop-blur-md border border-white/15 rounded-xl p-3.5 flex items-center gap-3.5 z-20 shadow-2xl">
+            <div id="osdLogo" class="w-12 h-12 rounded-lg flex items-center justify-center font-display font-extrabold text-lg text-white shrink-0">
+              TVRI
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="osdNumber" class="text-xs font-mono font-bold text-brand-500">CH 01</span>
+                <span id="osdCategory" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-zinc-300">Nasional</span>
+              </div>
+              <h4 id="osdTitle" class="font-bold text-white text-base">TVRI Nasional</h4>
+              <p id="osdProgram" class="text-xs text-zinc-400 truncate max-w-[220px]">Klik Indonesia Pagi</p>
+            </div>
+          </div>
+
+          <!-- Bottom Controls Bar -->
+          <div id="playerControls" class="player-controls opacity-0 transition-opacity duration-300 absolute bottom-0 inset-x-0 p-3 sm:p-4 bg-gradient-to-t from-black/95 via-black/60 to-transparent flex flex-col gap-2.5 z-20">
+            
+            <!-- Live Progress Bar (EPG Timeline) -->
+            <div class="w-full flex items-center gap-3">
+              <span id="playerCurrentTime" class="text-[11px] font-mono text-zinc-300">08:00</span>
+              <div class="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden relative">
+                <div id="playerEpgProgress" class="h-full bg-brand-500 rounded-full transition-all duration-1000" style="width: 45%"></div>
+              </div>
+              <span id="playerEndTime" class="text-[11px] font-mono text-zinc-300">09:30</span>
+            </div>
+
+            <!-- Control Buttons Row -->
+            <div class="flex items-center justify-between gap-2">
+              <!-- Left Controls: Prev, Play/Pause, Next, Volume -->
+              <div class="flex items-center gap-1.5 sm:gap-3">
+                <button onclick="prevChannel()" class="p-2 rounded-lg hover:bg-white/15 text-white transition" title="Saluran Sebelumnya (Panah Atas)">
+                  <i data-lucide="skip-back" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+
+                <button id="playPauseBtn" onclick="togglePlayPause()" class="p-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/30 transition" title="Play / Pause (Spasi)">
+                  <i id="playPauseIcon" data-lucide="pause" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+
+                <button onclick="nextChannel()" class="p-2 rounded-lg hover:bg-white/15 text-white transition" title="Saluran Berikutnya (Panah Bawah)">
+                  <i data-lucide="skip-forward" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+
+                <!-- Volume Control -->
+                <div class="flex items-center gap-2 ml-1">
+                  <button id="muteBtn" onclick="toggleMute()" class="p-2 rounded-lg hover:bg-white/15 text-white transition" title="Mute / Unmute (M)">
+                    <i id="volumeIcon" data-lucide="volume-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                  </button>
+                  <input
+                    id="volumeSlider"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value="0.8"
+                    oninput="changeVolume(this.value)"
+                    class="w-16 sm:w-24"
+                    title="Volume"
+                  />
+                </div>
+              </div>
+
+              <!-- Right Controls: Quality Selector, Reload, PiP, Theater, Fullscreen -->
+              <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Resolution / Quality Selector -->
+                <div class="relative flex items-center">
+                  <select
+                    id="qualitySelect"
+                    onchange="changeStreamQuality(this.value)"
+                    class="bg-black/70 hover:bg-white/15 text-[11px] font-semibold text-zinc-100 border border-white/15 rounded-lg px-2 py-1.5 outline-none cursor-pointer"
+                    title="Pilih Kualitas Resolusi Video"
+                  >
+                    <option value="-1">Auto (HD)</option>
+                  </select>
+                </div>
+
+                <!-- Reload Stream Button -->
+                <button
+                  onclick="reloadCurrentStream()"
+                  class="p-2 rounded-lg hover:bg-white/15 text-white transition cursor-pointer"
+                  title="Muat Ulang Stream"
+                >
+                  <i data-lucide="refresh-cw" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+
+                <!-- Picture-in-Picture -->
+                <button onclick="togglePiP()" class="p-2 rounded-lg hover:bg-white/15 text-white transition" title="Picture-in-Picture (PiP)">
+                  <i data-lucide="picture-in-picture-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+
+                <!-- Theater Mode (Desktop) -->
+                <button onclick="toggleTheaterMode()" class="hidden lg:flex p-2 rounded-lg hover:bg-white/15 text-white transition" title="Mode Teater (T)">
+                  <i data-lucide="rectangle-horizontal" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Fullscreen -->
+                <button onclick="toggleFullscreen()" class="p-2 rounded-lg hover:bg-white/15 text-white transition" title="Layar Penuh (F)">
+                  <i data-lucide="maximize" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHANNEL DETAILS & EPG BAR -->
+        <div class="bg-surface-900 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+          <!-- Top Info Row -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div id="activeChannelBadge" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-800 flex items-center justify-center font-display font-extrabold text-lg text-white shadow-lg shrink-0">
+                TVRI
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 id="activeChannelTitle" class="font-display font-bold text-lg sm:text-xl text-white">TVRI Nasional</h1>
+                  <span id="activeChannelCategory" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-brand-500/20 text-brand-500 border border-brand-500/30">Nasional</span>
+                  <span class="text-xs text-zinc-400 flex items-center gap-1">
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span id="viewerCount">14.280</span> penonton
+                  </span>
+                </div>
+                <p id="activeChannelDesc" class="text-xs sm:text-sm text-zinc-400 mt-1">
+                  Saluran televisi publik nasional Indonesia yang menayangkan berita, edukasi, budaya, dan olahraga tanah air.
+                </p>
+              </div>
+            </div>
+
+            <!-- Action Buttons (Favorite & Full EPG Modal) -->
+            <div class="flex items-center gap-2.5 shrink-0">
+              <button
+                id="favToggleBtn"
+                onclick="toggleFavoriteCurrent()"
+                class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-sm font-semibold transition cursor-pointer"
+              >
+                <i id="favIcon" data-lucide="heart" class="w-4 h-4 text-zinc-300"></i>
+                <span id="favBtnText">Favorit</span>
+              </button>
+
+              <button
+                onclick="openEpgModal()"
+                class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-sm font-semibold text-white transition cursor-pointer"
+              >
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-brand-accent"></i>
+                <span>Jadwal EPG</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- NOW & NEXT EPG CARDS -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+            <!-- Sedang Tayang -->
+            <div class="bg-surface-850/90 border border-brand-500/30 rounded-xl p-3.5 flex flex-col justify-between relative overflow-hidden">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-500">
+                  <span class="w-2 h-2 rounded-full bg-brand-500 animate-ping"></span>
+                  Sedang Tayang
+                </span>
+                <span id="nowProgramTime" class="text-xs font-mono text-zinc-400">08:00 - 09:30</span>
+              </div>
+              <h3 id="nowProgramTitle" class="font-bold text-white text-sm sm:text-base">Klik Indonesia Pagi</h3>
+              <p id="nowProgramDesc" class="text-xs text-zinc-400 line-clamp-1 mt-0.5">Liputan berita terkini dari seluruh penjuru Nusantara.</p>
+              <!-- Progress bar -->
+              <div class="w-full h-1 bg-white/10 rounded-full mt-3 overflow-hidden">
+                <div id="nowProgramBar" class="h-full bg-brand-500 rounded-full" style="width: 55%"></div>
+              </div>
+            </div>
+
+            <!-- Selanjutnya -->
+            <div class="bg-surface-850/60 border border-white/5 rounded-xl p-3.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                  <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                  Selanjutnya
+                </span>
+                <span id="nextProgramTime" class="text-xs font-mono text-zinc-400">09:30 - 11:00</span>
+              </div>
+              <h3 id="nextProgramTitle" class="font-semibold text-zinc-200 text-sm sm:text-base">Pesona Indonesia</h3>
+              <p id="nextProgramDesc" class="text-xs text-zinc-400 line-clamp-1 mt-0.5">Eksplorasi keindahan alam dan budaya lokal Indonesia.</p>
+              <div class="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
+                <span>Segera tayang setelah acara ini</span>
+                <button onclick="openEpgModal()" class="text-brand-accent hover:underline font-medium">Lihat semua jadwal →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE CHAT / KOMENTAR PENONTON -->
+      <div id="chatColumn" class="lg:col-span-4 xl:col-span-3 flex flex-col bg-surface-900 border border-white/10 rounded-2xl overflow-hidden h-[460px] lg:h-auto">
+        <!-- Chat Header -->
+        <div class="p-3.5 border-b border-white/10 bg-surface-850/60 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-4 h-4 text-brand-500"></i>
+            <h2 class="font-bold text-sm text-white">Obrolan Langsung</h2>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium border border-emerald-500/20">
+            ● Live Chat
+          </span>
+        </div>
+
+        <!-- Chat Messages List -->
+        <div id="chatMessages" class="flex-1 p-3.5 overflow-y-auto space-y-3 text-sm">
+          <!-- Messages injected by JS -->
+        </div>
+
+        <!-- Quick Reaction Bar -->
+        <div class="px-3 py-2 border-t border-white/5 bg-surface-850/40 flex items-center justify-between gap-1">
+          <span class="text-[11px] text-zinc-400">Reaksi cepat:</span>
+          <div class="flex items-center gap-1">
+            <button onclick="sendQuickReaction('🔥 Mantap!')" class="px-2 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs transition">🔥</button>
+            <button onclick="sendQuickReaction('👏 Keren acaranya')" class="px-2 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs transition">👏</button>
+            <button onclick="sendQuickReaction('😂 Ngakak')" class="px-2 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs transition">😂</button>
+            <button onclick="sendQuickReaction('❤️ Indonesia')" class="px-2 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs transition">❤️</button>
+            <button onclick="sendQuickReaction('⚽ GOL!!')" class="px-2 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs transition">⚽</button>
+          </div>
+        </div>
+
+        <!-- Chat Input Form -->
+        <form onsubmit="handleChatSubmit(event)" class="p-3 border-t border-white/10 bg-surface-950/60 flex items-center gap-2">
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="Tulis komentar siaran..."
+            maxlength="140"
+            class="flex-1 bg-surface-850 border border-white/10 focus:border-brand-500 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder-zinc-500 outline-none"
+          />
+          <button
+            type="submit"
+            class="p-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white transition shrink-0 cursor-pointer"
+            title="Kirim Pesan"
+          >
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- RECENTLY WATCHED STRIP (Muncul jika ada riwayat) -->
+    <section id="recentSection" class="hidden mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4 text-brand-accent"></i>
+          Terakhir Ditonton
+        </h2>
+        <button onclick="clearHistory()" class="text-xs text-zinc-400 hover:text-white transition">Hapus Riwayat</button>
+      </div>
+      <div id="recentList" class="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
+        <!-- Injected by JS -->
+      </div>
+    </section>
+
+    <!-- CHANNEL DIRECTORY SECTION -->
+    <section class="bg-surface-900/60 border border-white/10 rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+        <div>
+          <h2 class="font-display font-bold text-lg sm:text-xl text-white flex items-center gap-2">
+            <i data-lucide="tv-2" class="w-5 h-5 text-brand-500"></i>
+            Daftar Saluran TV
+            <span id="channelCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-300">16 Saluran</span>
+          </h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Pilih saluran untuk mulai menonton siaran langsung atau gunakan tombol panah keyboard.</p>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- Categories injected by JS -->
+        </div>
+      </div>
+
+      <!-- Channel Grid -->
+      <div id="channelGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        <!-- Channel Cards injected by JS -->
+      </div>
+
+      <!-- Empty State if search/filter yields no channels -->
+      <div id="emptyChannelState" class="hidden py-12 text-center">
+        <div class="w-14 h-14 rounded-full bg-surface-800 flex items-center justify-center mx-auto mb-3 text-zinc-400">
+          <i data-lucide="search-x" class="w-7 h-7"></i>
+        </div>
+        <h3 class="font-bold text-white text-base">Saluran tidak ditemukan</h3>
+        <p class="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">Coba kata kunci pencarian lain atau tambahkan URL stream IPTV (.m3u8) kustom Anda sendiri.</p>
+        <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-full bg-brand-500 text-white text-xs font-semibold hover:bg-brand-600 transition">
+          Tampilkan Semua Saluran
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-white/10 bg-surface-950 py-6 px-4 sm:px-6 mt-10">
+    <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-bold text-white text-sm">Nusantara<span class="text-brand-500">TV+</span></span>
+        <span>• Platform Streaming TV Online & EPG Interaktif</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span>Dukungan HLS (.m3u8)</span>
+        <span>•</span>
+        <span>Simulasi Siaran HD Otomatis</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: TAMBAH SALURAN KUSTOM (M3U8 / IPTV) -->
+  <div id="customModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-900 border border-white/15 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-fade-in">
+      <div class="p-5 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-brand-500/20 text-brand-500 flex items-center justify-center">
+            <i data-lucide="radio-tower" class="w-4 h-4"></i>
+          </div>
+          <h3 class="font-display font-bold text-lg text-white">Tambah Saluran M3U8</h3>
+        </div>
+        <button onclick="closeCustomModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAddCustomChannel(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Nama Saluran TV *</label>
+          <input
+            type="text"
+            id="customName"
+            required
+            placeholder="Contoh: Kompas TV HD / Berita Satu"
+            class="w-full bg-surface-850 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Kategori *</label>
+          <select
+            id="customCategory"
+            class="w-full bg-surface-850 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+          >
+            <option value="Nasional">Nasional</option>
+            <option value="Berita">Berita</option>
+            <option value="Olahraga">Olahraga</option>
+            <option value="Hiburan">Hiburan</option>
+            <option value="Musik">Musik</option>
+            <option value="Anak-anak">Anak-anak</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">URL Stream HLS (.m3u8) *</label>
+          <input
+            type="url"
+            id="customUrl"
+            required
+            placeholder="https://contoh-stream.com/live/playlist.m3u8"
+            class="w-full bg-surface-850 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none font-mono text-xs"
+          />
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            <span class="text-[11px] text-zinc-400">Contoh stream publik uji coba:</span>
+            <button
+              type="button"
+              onclick="fillSampleM3u8('https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', 'Mux Demo HD')"
+              class="text-[11px] text-brand-accent hover:underline"
+            >
+              Mux 1080p
+            </button>
+            <span class="text-zinc-600">•</span>
+            <button
+              type="button"
+              onclick="fillSampleM3u8('https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8', 'Akamai Live Test')"
+              class="text-[11px] text-brand-accent hover:underline"
+            >
+              Akamai Live
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onclick="closeCustomModal()"
+            class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-sm font-medium text-zinc-300 transition"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-sm font-semibold text-white shadow-lg shadow-brand-500/25 transition cursor-pointer"
+          >
+            Simpan & Tonton
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: JADWAL ACARA LENGKAP (EPG GUIDE) -->
+  <div id="epgModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-900 border border-white/15 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-white/10 flex items-center justify-between bg-surface-850/60">
+        <div class="flex items-center gap-3">
+          <div id="epgModalLogo" class="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center font-display font-bold text-white text-sm">
+            TVRI
+          </div>
+          <div>
+            <h3 id="epgModalTitle" class="font-display font-bold text-lg text-white">Jadwal Acara - TVRI Nasional</h3>
+            <p class="text-xs text-zinc-400">Panduan Program Elektronik (EPG) Hari Ini • Waktu Indonesia</p>
+          </div>
+        </div>
+        <button onclick="closeEpgModal()" class="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="epgModalList" class="p-5 overflow-y-auto space-y-3">
+        <!-- EPG Schedule items injected by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: IMPOR PLAYLIST M3U MASSAL -->
+  <div id="importM3uModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-900 border border-white/15 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl">
+      <div class="p-5 border-b border-white/10 flex items-center justify-between bg-surface-850/60">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-brand-accent/20 text-brand-accent flex items-center justify-center">
+            <i data-lucide="list-plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-bold text-lg text-white">Impor Playlist M3U</h3>
+            <p class="text-[11px] text-zinc-400">Tempel teks format #EXTM3U atau URL file .m3u publik</p>
+          </div>
+        </div>
+        <button onclick="closeImportM3uModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleImportM3u(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">URL Playlist .m3u (Opsional)</label>
+          <div class="flex gap-2">
+            <input
+              type="url"
+              id="m3uPlaylistUrl"
+              placeholder="https://iptv-org.github.io/iptv/countries/id.m3u"
+              class="flex-1 bg-surface-850 border border-white/10 focus:border-brand-accent rounded-xl px-3.5 py-2 text-xs font-mono text-white outline-none"
+            />
+            <button
+              type="button"
+              onclick="fetchM3uFromUrl()"
+              class="px-3.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-xs font-semibold text-white shrink-0 transition cursor-pointer"
+            >
+              Ambil Teks
+            </button>
+          </div>
+          <div class="mt-1.5 flex flex-wrap gap-2 text-[11px]">
+            <span class="text-zinc-400">Preset Playlist:</span>
+            <button type="button" onclick="fillPresetM3uUrl('https://iptv-org.github.io/iptv/countries/id.m3u')" class="text-brand-accent hover:underline">IPTV Indonesia (.m3u)</button>
+            <span class="text-zinc-600">•</span>
+            <button type="button" onclick="fillPresetM3uUrl('https://iptv-org.github.io/iptv/categories/news.m3u')" class="text-brand-accent hover:underline">Berita Dunia (.m3u)</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-zinc-300">Isi Teks Playlist (#EXTM3U / Daftar URL)</label>
+            <button type="button" onclick="fillSampleM3uText()" class="text-[11px] text-brand-accent hover:underline">Isi Contoh M3U</button>
+          </div>
+          <textarea
+            id="m3uRawText"
+            rows="6"
+            required
+            placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Berita&quot;,Nama Saluran 1&#10;https://contoh.com/stream1.m3u8&#10;#EXTINF:-1 group-title=&quot;Hiburan&quot;,Nama Saluran 2&#10;https://contoh.com/stream2.m3u8"
+            class="w-full bg-surface-850 border border-white/10 focus:border-brand-accent rounded-xl p-3 text-xs font-mono text-zinc-200 outline-none"
+          ></textarea>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onclick="closeImportM3uModal()"
+            class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-sm font-medium text-zinc-300 transition"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl bg-brand-accent hover:bg-blue-600 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition cursor-pointer"
+          >
+            Impor Semua Saluran
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA SALURAN TV OPEN-STREAM AKTIF (BEBAS BLOKIR CORS) & JADWAL EPG
+    // =========================================================================
+    const CATEGORIES = ['Semua', 'Favorit', 'Berita', 'Sains & Edukasi', 'Olahraga', 'Hiburan', 'Film & Demo 4K'];
+
+    // Daftar tautan open-stream resmi & publik yang mendukung CORS untuk pemutaran langsung di browser
+    const OPEN_STREAMS = {
+      nasaPublic: 'https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8',
+      dwEnglish: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8',
+      france24: 'https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8',
+      aljazeera: 'https://live-hls-web-aje.getaj.net/AJE/index.m3u8',
+      bloomberg: 'https://bloomberg.com/media-manifest/streams/us.m3u8',
+      euronews: 'https://rakuten-euronews-1-gb.samsung.wurl.tv/playlist.m3u8',
+      redbull: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8',
+      mux4k: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+      tearsOfSteel: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+      sintel: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+      akamaiLive: 'https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8',
+      bigBuckMp4: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+      elephantsMp4: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+      forBiggerBlazesMp4: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+    };
+
+    const DEFAULT_CHANNELS = [
+      {
+        id: 'nasatv',
+        number: '01',
+        name: 'NASA TV Public HD',
+        shortName: 'NASA',
+        category: 'Sains & Edukasi',
+        color: 'from-blue-600 to-indigo-950',
+        accent: '#2563EB',
+        streamUrl: OPEN_STREAMS.nasaPublic,
+        fallbackUrl: OPEN_STREAMS.mux4k,
+        desc: 'Siaran langsung resmi NASA: misi luar angkasa, Stasiun Luar Angkasa Internasional (ISS), dan dokumenter astronomi.',
+        viewers: 38420,
+        epg: [
+          { start: '00:00', end: '06:00', title: 'Earth From Space Live', desc: 'Pemandangan Bumi secara langsung dari Stasiun Luar Angkasa Internasional (ISS).' },
+          { start: '06:00', end: '12:00', title: 'NASA Science & Artemis Mission', desc: 'Liputan persiapan eksplorasi Bulan dan Mars.' },
+          { start: '12:00', end: '18:00', title: 'ISS Live Mission Control', desc: 'Aktivitas astronot dan komunikasi ruang kendali NASA.' },
+          { start: '18:00', end: '23:59', title: 'Hubble & James Webb Universe', desc: 'Temuan galaksi jauh dan fenomena kosmik terbaru.' }
+        ]
+      },
+      {
+        id: 'dwnews',
+        number: '02',
+        name: 'DW News (Deutsche Welle)',
+        shortName: 'DW TV',
+        category: 'Berita',
+        color: 'from-sky-600 to-blue-950',
+        accent: '#0284C7',
+        streamUrl: OPEN_STREAMS.dwEnglish,
+        fallbackUrl: OPEN_STREAMS.akamaiLive,
+        desc: 'Saluran berita internasional dari Jerman dengan liputan global, teknologi, dan ekonomi dunia 24 jam.',
+        viewers: 29150,
+        epg: [
+          { start: '00:00', end: '08:00', title: 'DW News Global Edition', desc: 'Berita terkini dari Eropa, Asia, dan Amerika.' },
+          { start: '08:00', end: '14:00', title: 'Tomorrow Today & Science', desc: 'Inovasi sains, teknologi hijau, dan masa depan.' },
+          { start: '14:00', end: '19:00', title: 'Business & Global Markets', desc: 'Analisis ekonomi dan perdagangan internasional.' },
+          { start: '19:00', end: '23:59', title: 'The Day & Conflict Zone', desc: 'Wawancara mendalam bersama pemimpin dunia.' }
+        ]
+      },
+      {
+        id: 'france24',
+        number: '03',
+        name: 'France 24 English HD',
+        shortName: 'F24',
+        category: 'Berita',
+        color: 'from-cyan-600 to-slate-900',
+        accent: '#06B6D4',
+        streamUrl: OPEN_STREAMS.france24,
+        fallbackUrl: OPEN_STREAMS.dwEnglish,
+        desc: 'Berita internasional 24/7 dari Paris: politik global, budaya, debat, dan laporan investigasi.',
+        viewers: 24890,
+        epg: [
+          { start: '00:00', end: '09:00', title: 'France 24 World News', desc: 'Laporan berita utama setiap jam dari Paris.' },
+          { start: '09:00', end: '15:00', title: 'Tech 24 & Eye on Africa', desc: 'Perkembangan teknologi digital dan liputan kawasan.' },
+          { start: '15:00', end: '20:00', title: 'The Debate', desc: 'Diskusi panel pakar mengenai isu hangat dunia.' },
+          { start: '20:00', end: '23:59', title: 'Encore! Culture & Cinema', desc: 'Sorotan seni, festival film, dan gaya hidup Eropa.' }
+        ]
+      },
+      {
+        id: 'aljazeera',
+        number: '04',
+        name: 'Al Jazeera English',
+        shortName: 'AJE',
+        category: 'Berita',
+        color: 'from-amber-600 to-stone-900',
+        accent: '#D97706',
+        streamUrl: OPEN_STREAMS.aljazeera,
+        fallbackUrl: OPEN_STREAMS.france24,
+        desc: 'Jaringan berita internasional dengan koresponden langsung di berbagai belahan dunia dan dokumenter mendalam.',
+        viewers: 41200,
+        epg: [
+          { start: '00:00', end: '08:00', title: 'Newshour Live', desc: 'Liputan berita global komprehensif.' },
+          { start: '08:00', end: '14:00', title: 'Inside Story', desc: 'Analisis mendalam di balik berita utama hari ini.' },
+          { start: '14:00', end: '19:00', title: '101 East Asia Documentary', desc: 'Kisah investigasi dan dokumenter kawasan Asia.' },
+          { start: '19:00', end: '23:59', title: 'Witness & Al Jazeera World', desc: 'Film dokumenter dokumenter kemanusiaan pilihan.' }
+        ]
+      },
+      {
+        id: 'redbulltv',
+        number: '05',
+        name: 'Red Bull TV Sports',
+        shortName: 'R-BULL',
+        category: 'Olahraga',
+        color: 'from-red-600 to-indigo-950',
+        accent: '#EF4444',
+        streamUrl: OPEN_STREAMS.redbull,
+        fallbackUrl: OPEN_STREAMS.tearsOfSteel,
+        desc: 'Siaran langsung olahraga ekstrem, balap motor, sepeda gunung downhill, selancar, dan festival musik.',
+        viewers: 45780,
+        epg: [
+          { start: '00:00', end: '08:00', title: 'Red Bull Rampage Highlights', desc: 'Aksi sepeda gunung ekstrem di tebing curam.' },
+          { start: '08:00', end: '14:00', title: 'UCI Mountain Bike World Cup', desc: 'Kejuaraan dunia balap sepeda gunung.' },
+          { start: '14:00', end: '19:00', title: 'Red Bull Cliff Diving', desc: 'Kompetisi loncat indah ekstrem kelas dunia.' },
+          { start: '19:00', end: '23:59', title: 'Motorsport & Drift Masters', desc: 'Aksi balap drift dan reli penuh adrenalin.' }
+        ]
+      },
+      {
+        id: 'bloomberg',
+        number: '06',
+        name: 'Bloomberg TV Global',
+        shortName: 'BLMBG',
+        category: 'Berita',
+        color: 'from-violet-700 to-zinc-950',
+        accent: '#7C3AED',
+        streamUrl: OPEN_STREAMS.bloomberg,
+        fallbackUrl: OPEN_STREAMS.dwEnglish,
+        desc: 'Berita bisnis, pasar saham global, teknologi finansial, dan wawancara CEO perusahaan dunia.',
+        viewers: 19840,
+        epg: [
+          { start: '00:00', end: '09:00', title: 'Bloomberg Markets Asia', desc: 'Pergerakan bursa saham Asia dan komoditas.' },
+          { start: '09:00', end: '15:00', title: 'Bloomberg Technology', desc: 'Inovasi AI, semikonduktor, dan startup global.' },
+          { start: '15:00', end: '20:00', title: 'Bloomberg Surveillance', desc: 'Analisis ekonomi makro bersama pakar Wall Street.' },
+          { start: '20:00', end: '23:59', title: 'The Close & Wall Street Week', desc: 'Rangkuman penutupan pasar keuangan dunia.' }
+        ]
+      },
+      {
+        id: 'euronews',
+        number: '07',
+        name: 'Euronews English',
+        shortName: 'EURO',
+        category: 'Berita',
+        color: 'from-blue-700 to-sky-950',
+        accent: '#0369A1',
+        streamUrl: OPEN_STREAMS.euronews,
+        fallbackUrl: OPEN_STREAMS.france24,
+        desc: 'Berita Eropa dan internasional terkini dalam bahasa Inggris tanpa henti.',
+        viewers: 17320,
+        epg: [
+          { start: '00:00', end: '12:00', title: 'Good Morning Europe', desc: 'Berita pagi dari seluruh ibu kota Eropa.' },
+          { start: '12:00', end: '18:00', title: 'Euronews Now', desc: 'Laporan langsung peristiwa terkini.' },
+          { start: '18:00', end: '23:59', title: 'No Comment & Culture', desc: 'Momen dunia tanpa komentar dan liputan budaya.' }
+        ]
+      },
+      {
+        id: 'mux4k',
+        number: '08',
+        name: 'Mux Ultra HD Showcase',
+        shortName: 'MUX 4K',
+        category: 'Film & Demo 4K',
+        color: 'from-emerald-600 to-teal-950',
+        accent: '#10B981',
+        streamUrl: OPEN_STREAMS.mux4k,
+        fallbackUrl: OPEN_STREAMS.bigBuckMp4,
+        desc: 'Saluran demonstrasi HLS Adaptive Bitrate resolusi tinggi (1080p/720p/480p) dengan animasi Big Buck Bunny.',
+        viewers: 31450,
+        epg: [
+          { start: '00:00', end: '12:00', title: 'Big Buck Bunny (1080p Master)', desc: 'Animasi komedi 3D open-movie berkualitas tinggi.' },
+          { start: '12:00', end: '23:59', title: 'Adaptive Bitrate HD Showcase', desc: 'Uji kelancaran pemutaran multi-resolusi HLS.' }
+        ]
+      },
+      {
+        id: 'tearsofsteel',
+        number: '09',
+        name: 'Sci-Fi Cinema HD (Tears of Steel)',
+        shortName: 'SCI-FI',
+        category: 'Film & Demo 4K',
+        color: 'from-rose-600 to-purple-950',
+        accent: '#F43F5E',
+        streamUrl: OPEN_STREAMS.tearsOfSteel,
+        fallbackUrl: OPEN_STREAMS.sintel,
+        desc: 'Saluran film fiksi ilmiah & efek visual sinematik kualitas HD melalui streaming HLS.',
+        viewers: 26700,
+        epg: [
+          { start: '00:00', end: '12:00', title: 'Tears of Steel — Sci-Fi Feature', desc: 'Film fiksi ilmiah tentang pasukan penyelamat masa depan di Amsterdam.' },
+          { start: '12:00', end: '23:59', title: 'VFX & Sci-Fi Marathon', desc: 'Tayangan ulang sinema fiksi ilmiah HD.' }
+        ]
+      },
+      {
+        id: 'sintelcinema',
+        number: '10',
+        name: 'Fantasy Movie Channel (Sintel)',
+        shortName: 'FANTASY',
+        category: 'Hiburan',
+        color: 'from-orange-600 to-red-950',
+        accent: '#EA580C',
+        streamUrl: OPEN_STREAMS.sintel,
+        fallbackUrl: OPEN_STREAMS.tearsOfSteel,
+        desc: 'Saluran film animasi fantasi dan petualangan keluarga dengan kualitas audio-visual jernih.',
+        viewers: 28900,
+        epg: [
+          { start: '00:00', end: '12:00', title: 'Sintel: The Dragon Quest', desc: 'Petualangan epik seorang gadis mencari naga kecil kesayangannya.' },
+          { start: '12:00', end: '23:59', title: 'Animation Studio Special', desc: 'Koleksi film animasi fantasi terbaik.' }
+        ]
+      },
+      {
+        id: 'akamailive',
+        number: '11',
+        name: 'Akamai Live Broadcast Test',
+        shortName: 'AKAMAI',
+        category: 'Sains & Edukasi',
+        color: 'from-teal-600 to-cyan-950',
+        accent: '#0D9488',
+        streamUrl: OPEN_STREAMS.akamaiLive,
+        fallbackUrl: OPEN_STREAMS.mux4k,
+        desc: 'Siaran langsung uji latensi rendah (Low-Latency HLS) dengan penghitung waktu real-time.',
+        viewers: 14120,
+        epg: [
+          { start: '00:00', end: '23:59', title: '24/7 Live Latency & Signal Feed', desc: 'Feed siaran langsung kontinu untuk pengujian sinkronisasi waktu.' }
+        ]
+      },
+      {
+        id: 'hiburanmp4',
+        number: '12',
+        name: 'Nusantara Sinema HD (Direct Stream)',
+        shortName: 'SINEMA',
+        category: 'Hiburan',
+        color: 'from-pink-600 to-rose-950',
+        accent: '#EC4899',
+        streamUrl: OPEN_STREAMS.forBiggerBlazesMp4,
+        fallbackUrl: OPEN_STREAMS.bigBuckMp4,
+        desc: 'Saluran hiburan & cuplikan aksi sinematik berkecepatan tinggi tanpa buffering.',
+        viewers: 22640,
+        epg: [
+          { start: '00:00', end: '12:00', title: 'Action & Adventure Showcase', desc: 'Kumpulan adegan aksi dan hiburan layar lebar.' },
+          { start: '12:00', end: '23:59', title: 'Prime Time Hiburan Keluarga', desc: 'Sajian hiburan non-stop sepanjang malam.' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE APLIKASI
+    // =========================================================================
+    let channels = [];
+    let currentChannelId = 'nasatv';
+    let selectedCategory = 'Semua';
+    let searchQuery = '';
+    let favorites = JSON.parse(localStorage.getItem('ntv_favorites_v2') || '["nasatv", "dwnews", "redbulltv"]');
+    let watchHistory = JSON.parse(localStorage.getItem('ntv_history_v2') || '[]');
+    let isTheaterMode = false;
+    let isSimulationActive = false;
+    let hlsInstance = null;
+    let canvasAnimFrame = null;
+    let osdTimeout = null;
+
+    // DOM Elements
+    const videoEl = document.getElementById('hlsVideo');
+    const canvasEl = document.getElementById('fallbackCanvas');
+    const ctx = canvasEl.getContext('2d');
+
+    // =========================================================================
+    // 3. INISIALISASI APLIKASI
+    // =========================================================================
+    function initApp() {
+      const savedCustom = JSON.parse(localStorage.getItem('ntv_custom_channels_v2') || '[]');
+      channels = [...DEFAULT_CHANNELS, ...savedCustom];
+
+      renderCategoryTabs();
+      renderChannelGrid();
+      renderRecentHistory();
+      initLiveChat();
+
+      // Langsung muat & putar stream video asli saluran pertama
+      selectChannel(currentChannelId, false);
+
+      setInterval(() => {
+        updateActiveChannelEpgUI();
+      }, 15000);
+
+      window.addEventListener('keydown', handleKeyboardShortcuts);
+
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQuery);
+        renderChannelGrid();
+      });
+
+      videoEl.addEventListener('play', () => {
+        updatePlayPauseIcon(true);
+        document.getElementById('autoplayPrompt').classList.add('hidden');
+      });
+      videoEl.addEventListener('pause', () => updatePlayPauseIcon(false));
+      videoEl.addEventListener('waiting', () => {
+        document.getElementById('playerLoading').classList.remove('hidden');
+      });
+      videoEl.addEventListener('playing', () => {
+        document.getElementById('playerLoading').classList.add('hidden');
+        document.getElementById('autoplayPrompt').classList.add('hidden');
+      });
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 4. LOGIKA PEMUTAR VIDEO (HLS.JS + DIRECT MP4 + AUTO FALLBACK STREAM)
+    // =========================================================================
+    function selectChannel(channelId, showOsd = true) {
+      const channel = channels.find(c => c.id === channelId);
+      if (!channel) return;
+
+      currentChannelId = channel.id;
+      addToHistory(channel.id);
+
+      // Update UI Info
+      document.getElementById('playerChannelNumber').textContent = `CH ${channel.number}`;
+      document.getElementById('playerChannelNameOverlay').textContent = channel.name;
+      document.getElementById('activeChannelTitle').textContent = channel.name;
+      document.getElementById('activeChannelCategory').textContent = channel.category;
+      document.getElementById('activeChannelDesc').textContent = channel.desc;
+      document.getElementById('viewerCount').textContent = (channel.viewers + Math.floor(Math.random() * 400)).toLocaleString('id-ID');
+
+      const badge = document.getElementById('activeChannelBadge');
+      badge.className = `w-14 h-14 rounded-2xl bg-gradient-to-br ${channel.color} flex items-center justify-center font-display font-extrabold text-sm text-white shadow-lg shrink-0`;
+      badge.textContent = channel.shortName;
+
+      updateFavoriteButtonUI();
+      updateActiveChannelEpgUI();
+      renderChannelGrid();
+
+      if (showOsd) {
+        triggerChannelOsd(channel);
+      }
+
+      playChannelStream(channel, channel.streamUrl, false);
+    }
+
+    function playChannelStream(channel, targetUrl, isUsingFallback = false) {
+      stopSimulationStream();
+      isSimulationActive = false;
+
+      const loadingEl = document.getElementById('playerLoading');
+      const autoplayEl = document.getElementById('autoplayPrompt');
+      loadingEl.classList.remove('hidden');
+      autoplayEl.classList.add('hidden');
+      document.getElementById('loadingText').textContent = `Menghubungkan ke ${channel.name}...`;
+
+      videoEl.classList.remove('hidden');
+      canvasEl.classList.add('hidden');
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      // Reset quality selector
+      const qualitySelect = document.getElementById('qualitySelect');
+      qualitySelect.innerHTML = '<option value="-1">Auto (HD)</option>';
+
+      const isMp4 = targetUrl.toLowerCase().includes('.mp4');
+
+      if (isMp4) {
+        // Pemutaran langsung file MP4 / WebM
+        videoEl.src = targetUrl;
+        videoEl.loop = true;
+        loadingEl.classList.add('hidden');
+        document.getElementById('streamSourceBadge').textContent = 'HD 1080p • Direct Stream';
+        attemptPlayVideo();
+        return;
+      }
+
+      videoEl.loop = false;
+
+      if (Hls.isSupported()) {
+        hlsInstance = new Hls({
+          enableWorker: true,
+          lowLatencyMode: true,
+          maxBufferLength: 30,
+          manifestLoadingTimeOut: 10000
+        });
+
+        hlsInstance.loadSource(targetUrl);
+        hlsInstance.attachMedia(videoEl);
+
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+          loadingEl.classList.add('hidden');
+          document.getElementById('streamSourceBadge').textContent = isUsingFallback ? 'HD • Backup Stream' : 'HLS • Live HD';
+
+          // Isi pilihan resolusi jika tersedia beberapa tingkat kualitas
+          if (data.levels && data.levels.length > 1) {
+            data.levels.forEach((lvl, idx) => {
+              const height = lvl.height ? `${lvl.height}p` : `Level ${idx + 1}`;
+              const opt = document.createElement('option');
+              opt.value = idx;
+              opt.textContent = height;
+              qualitySelect.appendChild(opt);
+            });
+          }
+
+          attemptPlayVideo();
+        });
+
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            console.warn('Stream utama bermasalah, mencoba backup stream:', data);
+            if (!isUsingFallback && channel.fallbackUrl) {
+              showToast(`Beralih ke server cadangan untuk ${channel.name}...`, 'info');
+              playChannelStream(channel, channel.fallbackUrl, true);
+            } else {
+              loadingEl.classList.add('hidden');
+              showToast(`Stream sedang offline, menampilkan layar info siaran.`, 'error');
+              startSimulationStream(channel);
+            }
+          }
+        });
+      } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        // Safari native HLS
+        videoEl.src = targetUrl;
+        videoEl.onloadedmetadata = () => {
+          loadingEl.classList.add('hidden');
+          attemptPlayVideo();
+        };
+        videoEl.onerror = () => {
+          if (!isUsingFallback && channel.fallbackUrl) {
+            playChannelStream(channel, channel.fallbackUrl, true);
+          } else {
+            loadingEl.classList.add('hidden');
+            startSimulationStream(channel);
+          }
+        };
+      } else {
+        loadingEl.classList.add('hidden');
+        startSimulationStream(channel);
+      }
+    }
+
+    function attemptPlayVideo() {
+      const targetVol = parseFloat(document.getElementById('volumeSlider').value);
+      videoEl.volume = targetVol;
+
+      const playPromise = videoEl.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            updatePlayPauseIcon(true);
+            document.getElementById('autoplayPrompt').classList.add('hidden');
+          })
+          .catch(() => {
+            // Jika browser memblokir autoplay bersuara, coba putar dalam mode muted dulu agar video langsung bergerak!
+            videoEl.muted = true;
+            updateVolumeIconUI(true);
+            videoEl.play()
+              .then(() => {
+                updatePlayPauseIcon(true);
+                showToast('Siaran dimulai (klik ikon speaker untuk menyalakan suara)', 'info');
+              })
+              .catch(() => {
+                document.getElementById('autoplayPrompt').classList.remove('hidden');
+                updatePlayPauseIcon(false);
+              });
+          });
+      }
+    }
+
+    function forcePlayWithSound() {
+      videoEl.muted = false;
+      updateVolumeIconUI(false);
+      videoEl.play().then(() => {
+        document.getElementById('autoplayPrompt').classList.add('hidden');
+        updatePlayPauseIcon(true);
+      });
+    }
+
+    function changeStreamQuality(levelIndex) {
+      if (!hlsInstance) return;
+      const idx = parseInt(levelIndex, 10);
+      hlsInstance.currentLevel = idx;
+      const label = idx === -1 ? 'Auto (HD)' : document.getElementById('qualitySelect').selectedOptions[0].text;
+      document.getElementById('streamSourceBadge').textContent = `HLS • ${label}`;
+      showToast(`Kualitas video diubah ke ${label}`, 'info');
+    }
+
+    function reloadCurrentStream() {
+      const channel = channels.find(c => c.id === currentChannelId);
+      if (!channel) return;
+      showToast(`Memuat ulang siaran ${channel.name}...`, 'info');
+      playChannelStream(channel, channel.streamUrl, false);
+    }
+
+    // =========================================================================
+    // 5. SIMULASI SIARAN TV HD INTERAKTIF (HTML5 CANVAS BROADCAST ENGINE)
+    // =========================================================================
+    let simPaused = false;
+    function startSimulationStream(channel) {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      videoEl.pause();
+      videoEl.classList.add('hidden');
+      document.getElementById('playerLoading').classList.add('hidden');
+
+      canvasEl.classList.remove('hidden');
+      isSimulationActive = true;
+      simPaused = false;
+      updatePlayPauseIcon(true);
+      document.getElementById('streamSourceBadge').textContent = 'HD 1080p • Layar Info Siaran';
+
+      if (canvasAnimFrame) cancelAnimationFrame(canvasAnimFrame);
+
+      let tickerX = canvasEl.width || 1280;
+      const startTime = Date.now();
+
+      function renderFrame() {
+        const w = canvasEl.width = canvasEl.clientWidth || 1280;
+        const h = canvasEl.height = canvasEl.clientHeight || 720;
+
+        // Latar belakang gradien studio
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#09090B');
+        grad.addColorStop(0.5, '#12131A');
+        grad.addColorStop(1, '#18181B');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Pola grid halus
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 48) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 48) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        // Glow warna aksen saluran
+        const radial = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.45, w * 0.4);
+        radial.addColorStop(0, (channel.accent || '#E50914') + '44');
+        radial.addColorStop(1, 'transparent');
+        ctx.fillStyle = radial;
+        ctx.fillRect(0, 0, w, h);
+
+        // Gelombang equalizer audio di bagian tengah bawah
+        const elapsed = (Date.now() - startTime) / 1000;
+        const barCount = 32;
+        const barWidth = Math.max(4, Math.floor(w * 0.008));
+        const gap = 4;
+        const totalBarsW = barCount * (barWidth + gap);
+        const startX = (w - totalBarsW) / 2;
+
+        for (let i = 0; i < barCount; i++) {
+          const amp = simPaused ? 8 : (Math.sin(elapsed * 5 + i * 0.6) * 0.5 + 0.5) * 42 + 10;
+          ctx.fillStyle = channel.accent || '#E50914';
+          ctx.fillRect(startX + i * (barWidth + gap), h * 0.68 - amp, barWidth, amp);
+        }
+
+        // Teks judul saluran & info acara
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 ${Math.max(22, Math.floor(w * 0.032))}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(channel.name.toUpperCase(), w / 2, h * 0.36);
+
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = `500 ${Math.max(13, Math.floor(w * 0.016))}px "Inter", sans-serif`;
+        ctx.fillText('Sinyal Stream Sedang Offline / Cadangan • Menampilkan Layar Info Siaran', w / 2, h * 0.43);
+
+        const nowProg = getCurrentAndNextEpg(channel).now;
+        ctx.fillStyle = '#E4E4E7';
+        ctx.font = `600 ${Math.max(14, Math.floor(w * 0.018))}px "Inter", sans-serif`;
+        ctx.fillText(`Sedang Tayang: ${nowProg.title} (${nowProg.start} - ${nowProg.end})`, w / 2, h * 0.50);
+
+        // Running News Ticker di bagian bawah
+        const tickerH = Math.max(32, Math.floor(h * 0.065));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.fillRect(0, h - tickerH, w, tickerH);
+
+        ctx.fillStyle = '#E50914';
+        ctx.fillRect(0, h - tickerH, 110, tickerH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 12px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('INFO SIARAN', 55, h - tickerH / 2 + 4);
+
+        const tickerText = `Selamat menyaksikan ${channel.name} di NusantaraTV+  •  Gunakan tombol panah Atas/Bawah untuk berpindah saluran  •  Anda dapat menambahkan link .m3u8 atau mengimpor playlist M3U kapan saja  •  `;
+        ctx.font = '500 13px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#F4F4F5';
+        ctx.fillText(tickerText, tickerX, h - tickerH / 2 + 4);
+
+        if (!simPaused) {
+          tickerX -= 2;
+          const textW = ctx.measureText(tickerText).width;
+          if (tickerX < -textW) tickerX = w;
+        }
+
+        canvasAnimFrame = requestAnimationFrame(renderFrame);
+      }
+
+      renderFrame();
+    }
+
+    function stopSimulationStream() {
+      if (canvasAnimFrame) {
+        cancelAnimationFrame(canvasAnimFrame);
+        canvasAnimFrame = null;
+      }
+      isSimulationActive = false;
+    }
+
+    // =========================================================================
+    // 6. KONTROL PEMUTAR VIDEO, VOLUME, FULLSCREEN & KEYBOARD
+    // =========================================================================
+    function togglePlayPause() {
+      if (isSimulationActive) {
+        simPaused = !simPaused;
+        updatePlayPauseIcon(!simPaused);
+        return;
+      }
+      if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
+    }
+
+    function updatePlayPauseIcon(isPlaying) {
+      const iconEl = document.getElementById('playPauseIcon');
+      if (!iconEl) return;
+      iconEl.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
+      lucide.createIcons();
+    }
+
+    function toggleMute() {
+      videoEl.muted = !videoEl.muted;
+      updateVolumeIconUI(videoEl.muted);
+    }
+
+    function updateVolumeIconUI(isMuted) {
+      const iconEl = document.getElementById('volumeIcon');
+      if (!iconEl) return;
+      const vol = parseFloat(document.getElementById('volumeSlider').value);
+      let iconName = 'volume-2';
+      if (isMuted || vol === 0) iconName = 'volume-x';
+      else if (vol < 0.5) iconName = 'volume-1';
+      iconEl.setAttribute('data-lucide', iconName);
+      lucide.createIcons();
+    }
+
+    function changeVolume(val) {
+      videoEl.volume = parseFloat(val);
+      videoEl.muted = parseFloat(val) === 0;
+      updateVolumeIconUI(videoEl.muted);
+    }
+
+    async function togglePiP() {
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (document.pictureInPictureEnabled && !videoEl.classList.contains('hidden')) {
+          await videoEl.requestPictureInPicture();
+        } else {
+          showToast('Picture-in-Picture hanya tersedia saat video stream aktif', 'info');
+        }
+      } catch (err) {
+        showToast('Gagal mengaktifkan Picture-in-Picture', 'error');
+      }
+    }
+
+    function toggleTheaterMode() {
+      isTheaterMode = !isTheaterMode;
+      const playerCol = document.getElementById('playerColumn');
+      const chatCol = document.getElementById('chatColumn');
+      if (isTheaterMode) {
+        playerCol.className = 'lg:col-span-12 flex flex-col gap-4';
+        chatCol.className = 'lg:col-span-12 flex flex-col bg-surface-900 border border-white/10 rounded-2xl overflow-hidden h-[360px]';
+      } else {
+        playerCol.className = 'lg:col-span-8 xl:col-span-9 flex flex-col gap-4';
+        chatCol.className = 'lg:col-span-4 xl:col-span-3 flex flex-col bg-surface-900 border border-white/10 rounded-2xl overflow-hidden h-[460px] lg:h-auto';
+      }
+    }
+
+    function toggleFullscreen() {
+      const wrapper = document.getElementById('playerWrapper');
+      if (!document.fullscreenElement) {
+        wrapper.requestFullscreen().catch(() => {
+          showToast('Browser memblokir mode layar penuh', 'error');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function prevChannel() {
+      const idx = channels.findIndex(c => c.id === currentChannelId);
+      const prevIdx = (idx - 1 + channels.length) % channels.length;
+      selectChannel(channels[prevIdx].id, true);
+    }
+
+    function nextChannel() {
+      const idx = channels.findIndex(c => c.id === currentChannelId);
+      const nextIdx = (idx + 1) % channels.length;
+      selectChannel(channels[nextIdx].id, true);
+    }
+
+    function triggerChannelOsd(channel) {
+      const osd = document.getElementById('channelOsd');
+      const logo = document.getElementById('osdLogo');
+      logo.className = `w-12 h-12 rounded-lg bg-gradient-to-br ${channel.color} flex items-center justify-center font-display font-extrabold text-xs text-white shrink-0`;
+      logo.textContent = channel.shortName;
+      document.getElementById('osdNumber').textContent = `CH ${channel.number}`;
+      document.getElementById('osdCategory').textContent = channel.category;
+      document.getElementById('osdTitle').textContent = channel.name;
+      document.getElementById('osdProgram').textContent = getCurrentAndNextEpg(channel).now.title;
+
+      osd.classList.remove('opacity-0');
+      if (osdTimeout) clearTimeout(osdTimeout);
+      osdTimeout = setTimeout(() => {
+        osd.classList.add('opacity-0');
+      }, 3000);
+    }
+
+    function handleKeyboardShortcuts(e) {
+      const tag = document.activeElement.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        prevChannel();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        nextChannel();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.key.toLowerCase() === 'm') {
+        toggleMute();
+      } else if (e.key.toLowerCase() === 'f') {
+        toggleFullscreen();
+      } else if (e.key.toLowerCase() === 't') {
+        toggleTheaterMode();
+      }
+    }
+
+    // =========================================================================
+    // 7. LOGIKA EPG (JADWAL ACARA) & DIREKTORI SALURAN
+    // =========================================================================
+    function parseTimeToMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function getCurrentAndNextEpg(channel) {
+      const list = (channel.epg && channel.epg.length) ? channel.epg : [
+        { start: '00:00', end: '23:59', title: 'Siaran Langsung 24 Jam', desc: channel.desc || 'Tayangan reguler saluran.' }
+      ];
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      let currentIdx = list.findIndex(item => {
+        const s = parseTimeToMinutes(item.start);
+        const e = parseTimeToMinutes(item.end);
+        return nowMins >= s && nowMins < e;
+      });
+      if (currentIdx === -1) currentIdx = 0;
+
+      const currentItem = list[currentIdx];
+      const nextItem = list[(currentIdx + 1) % list.length];
+
+      const s = parseTimeToMinutes(currentItem.start);
+      const e = Math.max(s + 1, parseTimeToMinutes(currentItem.end));
+      const progress = Math.min(100, Math.max(5, Math.round(((nowMins - s) / (e - s)) * 100)));
+
+      return { now: currentItem, next: nextItem, progress, all: list };
+    }
+
+    function updateActiveChannelEpgUI() {
+      const channel = channels.find(c => c.id === currentChannelId);
+      if (!channel) return;
+      const epgData = getCurrentAndNextEpg(channel);
+
+      document.getElementById('nowProgramTime').textContent = `${epgData.now.start} - ${epgData.now.end}`;
+      document.getElementById('nowProgramTitle').textContent = epgData.now.title;
+      document.getElementById('nowProgramDesc').textContent = epgData.now.desc;
+      document.getElementById('nowProgramBar').style.width = `${epgData.progress}%`;
+
+      document.getElementById('playerCurrentTime').textContent = epgData.now.start;
+      document.getElementById('playerEndTime').textContent = epgData.now.end;
+      document.getElementById('playerEpgProgress').style.width = `${epgData.progress}%`;
+
+      document.getElementById('nextProgramTime').textContent = `${epgData.next.start} - ${epgData.next.end}`;
+      document.getElementById('nextProgramTitle').textContent = epgData.next.title;
+      document.getElementById('nextProgramDesc').textContent = epgData.next.desc;
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      if (!container) return;
+
+      const dynamicCats = [...CATEGORIES];
+      channels.forEach(c => {
+        if (c.category && !dynamicCats.includes(c.category)) {
+          dynamicCats.push(c.category);
+        }
+      });
+
+      container.innerHTML = dynamicCats.map(cat => {
+        const active = selectedCategory === cat;
+        return `
+          <button
+            onclick="setCategory('${cat.replace(/'/g, "\\'")}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              active
+                ? 'bg-brand-500 text-white shadow-md shadow-brand-500/25'
+                : 'bg-surface-850 hover:bg-surface-800 text-zinc-300 border border-white/10'
+            }"
+          >
+            ${cat === 'Favorit' ? '❤️ Favorit' : cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function setCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryTabs();
+      renderChannelGrid();
+    }
+
+    function renderChannelGrid() {
+      const grid = document.getElementById('channelGrid');
+      const emptyState = document.getElementById('emptyChannelState');
+      if (!grid) return;
+
+      const filtered = channels.filter(ch => {
+        const matchCat =
+          selectedCategory === 'Semua' ||
+          (selectedCategory === 'Favorit' && favorites.includes(ch.id)) ||
+          ch.category === selectedCategory;
+
+        const matchSearch =
+          !searchQuery ||
+          ch.name.toLowerCase().includes(searchQuery) ||
+          ch.category.toLowerCase().includes(searchQuery) ||
+          (ch.desc && ch.desc.toLowerCase().includes(searchQuery));
+
+        return matchCat && matchSearch;
+      });
+
+      document.getElementById('channelCountBadge').textContent = `${filtered.length} Saluran`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = filtered.map(ch => {
+        const isActive = ch.id === currentChannelId;
+        const isFav = favorites.includes(ch.id);
+        const nowProg = getCurrentAndNextEpg(ch).now;
+
+        return `
+          <div
+            onclick="selectChannel('${ch.id}', true)"
+            class="group relative bg-surface-850/90 hover:bg-surface-800 border ${
+              isActive ? 'border-brand-500 ring-2 ring-brand-500/30' : 'border-white/10 hover:border-white/25'
+            } rounded-2xl p-4 flex flex-col justify-between transition-all duration-200 cursor-pointer"
+          >
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${ch.color} flex items-center justify-center font-display font-extrabold text-xs text-white shadow-md shrink-0">
+                  ${ch.shortName}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono text-zinc-400 bg-black/40 px-2 py-0.5 rounded-md">CH ${ch.number}</span>
+                  <button
+                    onclick="event.stopPropagation(); toggleFavorite('${ch.id}')"
+                    class="p-1.5 rounded-lg bg-black/30 hover:bg-black/60 transition"
+                    title="Simpan ke Favorit"
+                  >
+                    <i data-lucide="heart" class="w-3.5 h-3.5 ${isFav ? 'text-brand-500 fill-brand-500' : 'text-zinc-400'}"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 mb-1">
+                ${isActive ? '<span class="w-2 h-2 rounded-full bg-brand-500 animate-live shrink-0"></span>' : ''}
+                <h3 class="font-bold text-sm text-white group-hover:text-brand-500 transition line-clamp-1">${ch.name}</h3>
+              </div>
+              <p class="text-[11px] text-zinc-400 line-clamp-1">${nowProg.title}</p>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[11px]">
+              <span class="text-zinc-400">${ch.category}</span>
+              <span class="${isActive ? 'text-brand-500 font-bold' : 'text-zinc-500 group-hover:text-zinc-300'}">
+                ${isActive ? '● Sedang Diputar' : 'Tonton →'}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      searchQuery = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderChannelGrid();
+    }
+
+    function resetFilters() {
+      clearSearch();
+      setCategory('Semua');
+    }
+
+    function resetToHome() {
+      resetFilters();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 8. FAVORIT & RIWAYAT TONTONAN
+    // =========================================================================
+    function toggleFavoriteCurrent() {
+      toggleFavorite(currentChannelId);
+    }
+
+    function toggleFavorite(channelId) {
+      const idx = favorites.indexOf(channelId);
+      if (idx > -1) {
+        favorites.splice(idx, 1);
+        showToast('Dihapus dari daftar Favorit', 'info');
+      } else {
+        favorites.push(channelId);
+        showToast('Disimpan ke daftar Favorit ❤️', 'success');
+      }
+      localStorage.setItem('ntv_favorites_v2', JSON.stringify(favorites));
+      updateFavoriteButtonUI();
+      renderChannelGrid();
+    }
+
+    function updateFavoriteButtonUI() {
+      const isFav = favorites.includes(currentChannelId);
+      const icon = document.getElementById('favIcon');
+      const text = document.getElementById('favBtnText');
+      if (!icon || !text) return;
+
+      if (isFav) {
+        icon.className = 'w-4 h-4 text-brand-500 fill-brand-500';
+        text.textContent = 'Difavoritkan';
+      } else {
+        icon.className = 'w-4 h-4 text-zinc-300';
+        text.textContent = 'Favorit';
+      }
+    }
+
+    function addToHistory(channelId) {
+      watchHistory = watchHistory.filter(id => id !== channelId);
+      watchHistory.unshift(channelId);
+      if (watchHistory.length > 8) watchHistory.pop();
+      localStorage.setItem('ntv_history_v2', JSON.stringify(watchHistory));
+      renderRecentHistory();
+    }
+
+    function renderRecentHistory() {
+      const section = document.getElementById('recentSection');
+      const listEl = document.getElementById('recentList');
+      if (!section || !listEl) return;
+
+      const validChannels = watchHistory
+        .map(id => channels.find(c => c.id === id))
+        .filter(Boolean);
+
+      if (validChannels.length <= 1) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      listEl.innerHTML = validChannels.map(ch => `
+        <button
+          onclick="selectChannel('${ch.id}', true)"
+          class="flex items-center gap-2.5 bg-surface-900 hover:bg-surface-800 border ${
+            ch.id === currentChannelId ? 'border-brand-500/60' : 'border-white/10'
+          } rounded-xl px-3 py-2 shrink-0 transition cursor-pointer"
+        >
+          <span class="w-7 h-7 rounded-lg bg-gradient-to-br ${ch.color} flex items-center justify-center font-display font-bold text-[10px] text-white">
+            ${ch.shortName}
+          </span>
+          <div class="text-left">
+            <div class="text-xs font-bold text-white whitespace-nowrap">${ch.name}</div>
+            <div class="text-[10px] text-zinc-400">CH ${ch.number} • ${ch.category}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function clearHistory() {
+      watchHistory = [currentChannelId];
+      localStorage.setItem('ntv_history_v2', JSON.stringify(watchHistory));
+      renderRecentHistory();
+      showToast('Riwayat tontonan dibersihkan', 'info');
+    }
+
+    // =========================================================================
+    // 9. MODAL TAMBAH M3U8, IMPOR PLAYLIST M3U & JADWAL EPG
+    // =========================================================================
+    function openCustomModal() {
+      document.getElementById('customModal').classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('customModal').classList.add('hidden');
+    }
+
+    function fillSampleM3u8(url, name) {
+      document.getElementById('customUrl').value = url;
+      document.getElementById('customName').value = name;
+    }
+
+    function handleAddCustomChannel(e) {
+      e.preventDefault();
+      const name = document.getElementById('customName').value.trim();
+      const category = document.getElementById('customCategory').value;
+      const streamUrl = document.getElementById('customUrl').value.trim();
+      if (!name || !streamUrl) return;
+
+      const nextNum = String(channels.length + 1).padStart(2, '0');
+      const newChannel = {
+        id: 'custom_' + Date.now(),
+        number: nextNum,
+        name,
+        shortName: name.substring(0, 6).toUpperCase(),
+        category,
+        color: 'from-indigo-600 to-purple-900',
+        accent: '#6366F1',
+        streamUrl,
+        fallbackUrl: OPEN_STREAMS.mux4k,
+        desc: `Saluran IPTV kustom (${category}) yang ditambahkan oleh pengguna.`,
+        viewers: Math.floor(Math.random() * 2500) + 300,
+        epg: [
+          { start: '00:00', end: '23:59', title: `Siaran Langsung ${name}`, desc: 'Stream langsung dari sumber IPTV kustom.' }
+        ]
+      };
+
+      const savedCustom = JSON.parse(localStorage.getItem('ntv_custom_channels_v2') || '[]');
+      savedCustom.push(newChannel);
+      localStorage.setItem('ntv_custom_channels_v2', JSON.stringify(savedCustom));
+
+      channels.push(newChannel);
+      renderCategoryTabs();
+      renderChannelGrid();
+      closeCustomModal();
+      e.target.reset();
+
+      showToast(`Saluran "${name}" berhasil ditambahkan!`, 'success');
+      selectChannel(newChannel.id, true);
+    }
+
+    // Modal Impor Playlist M3U
+    function openImportM3uModal() {
+      document.getElementById('importM3uModal').classList.remove('hidden');
+    }
+
+    function closeImportM3uModal() {
+      document.getElementById('importM3uModal').classList.add('hidden');
+    }
+
+    function fillPresetM3uUrl(url) {
+      document.getElementById('m3uPlaylistUrl').value = url;
+    }
+
+    function fillSampleM3uText() {
+      document.getElementById('m3uRawText').value = `#EXTM3U
+#EXTINF:-1 group-title="Berita",CNA International HD
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8
+#EXTINF:-1 group-title="Film & Demo 4K",Apple BipBop Advanced HLS
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8`;
+    }
+
+    async function fetchM3uFromUrl() {
+      const url = document.getElementById('m3uPlaylistUrl').value.trim();
+      if (!url) {
+        showToast('Masukkan URL playlist .m3u terlebih dahulu', 'error');
+        return;
+      }
+      try {
+        showToast('Mengunduh daftar saluran M3U...', 'info');
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        document.getElementById('m3uRawText').value = text;
+        showToast('Teks playlist berhasil diambil!', 'success');
+      } catch (err) {
+        showToast('Gagal mengunduh URL M3U (CORS/Jaringan). Silakan tempel isi teksnya langsung.', 'error');
+      }
+    }
+
+    function handleImportM3u(e) {
+      e.preventDefault();
+      const raw = document.getElementById('m3uRawText').value.trim();
+      if (!raw) return;
+
+      const lines = raw.split(/\r?\n/);
+      const imported = [];
+      let pendingMeta = null;
+
+      for (let line of lines) {
+        line = line.trim();
+        if (!line) continue;
+
+        if (line.startsWith('#EXTINF')) {
+          const groupMatch = line.match(/group-title="([^"]+)"/i);
+          const commaIdx = line.lastIndexOf(',');
+          const title = commaIdx > -1 ? line.substring(commaIdx + 1).trim() : 'Saluran M3U';
+          pendingMeta = {
+            name: title || 'Saluran M3U',
+            category: groupMatch ? groupMatch[1] : 'Hiburan'
+          };
+        } else if (!line.startsWith('#') && /^https?:\/\//i.test(line)) {
+          const meta = pendingMeta || { name: `Saluran M3U #${imported.length + 1}`, category: 'Hiburan' };
+          const num = String(channels.length + imported.length + 1).padStart(2, '0');
+          imported.push({
+            id: 'm3u_' + Date.now() + '_' + imported.length,
+            number: num,
+            name: meta.name,
+            shortName: meta.name.substring(0, 6).toUpperCase(),
+            category: meta.category,
+            color: 'from-cyan-700 to-blue-950',
+            accent: '#0891B2',
+            streamUrl: line,
+            fallbackUrl: OPEN_STREAMS.mux4k,
+            desc: `Saluran hasil impor playlist M3U (${meta.category}).`,
+            viewers: Math.floor(Math.random() * 1500) + 200,
+            epg: [
+              { start: '00:00', end: '23:59', title: `Siaran Langsung ${meta.name}`, desc: 'Stream dari playlist M3U.' }
+            ]
+          });
+          pendingMeta = null;
+        }
+      }
+
+      if (imported.length === 0) {
+        showToast('Tidak ditemukan URL stream valid di dalam teks M3U.', 'error');
+        return;
+      }
+
+      const savedCustom = JSON.parse(localStorage.getItem('ntv_custom_channels_v2') || '[]');
+      const updatedCustom = [...savedCustom, ...imported];
+      localStorage.setItem('ntv_custom_channels_v2', JSON.stringify(updatedCustom));
+
+      channels = [...channels, ...imported];
+      renderCategoryTabs();
+      renderChannelGrid();
+      closeImportM3uModal();
+      e.target.reset();
+
+      showToast(`Berhasil mengimpor ${imported.length} saluran baru!`, 'success');
+      selectChannel(imported[0].id, true);
+    }
+
+    // Modal EPG Lengkap
+    function openEpgModal() {
+      const channel = channels.find(c => c.id === currentChannelId);
+      if (!channel) return;
+
+      const logo = document.getElementById('epgModalLogo');
+      logo.className = `w-10 h-10 rounded-xl bg-gradient-to-br ${channel.color} flex items-center justify-center font-display font-bold text-white text-xs`;
+      logo.textContent = channel.shortName;
+      document.getElementById('epgModalTitle').textContent = `Jadwal Acara - ${channel.name}`;
+
+      const epgData = getCurrentAndNextEpg(channel);
+      const listEl = document.getElementById('epgModalList');
+      listEl.innerHTML = epgData.all.map(item => {
+        const isCurrent = item.start === epgData.now.start && item.title === epgData.now.title;
+        return `
+          <div class="p-4 rounded-xl border ${
+            isCurrent ? 'bg-brand-500/10 border-brand-500/40' : 'bg-surface-850/70 border-white/10'
+          } flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono font-bold ${isCurrent ? 'text-brand-500' : 'text-zinc-400'}">${item.start} - ${item.end}</span>
+                ${isCurrent ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-brand-500 text-white">Sedang Tayang</span>' : ''}
+              </div>
+              <h4 class="font-bold text-sm text-white mt-1">${item.title}</h4>
+              <p class="text-xs text-zinc-400 mt-0.5">${item.desc}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('epgModal').classList.remove('hidden');
+    }
+
+    function closeEpgModal() {
+      document.getElementById('epgModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 10. LIVE CHAT & NOTIFIKASI TOAST
+    // =========================================================================
+    const SAMPLE_USERS = ['Rizky_JKT', 'Siti_BDG', 'Andi_SBY', 'Putri_MDN', 'Budi_DPS', 'Nadia_MKS', 'Dimas_YGY'];
+    const SAMPLE_COMMENTS = [
+      'Gambarnya jernih banget HD tanpa putus-putus!',
+      'Nonton bareng keluarga di ruang tamu 🔥',
+      'Keren fitur ganti channel pakai panah keyboard',
+      'Siaran beritanya sangat informatif hari ini',
+      'Salam dari Manado! Lancar jaya streamingnya 👏'
+    ];
+
+    function initLiveChat() {
+      const box = document.getElementById('chatMessages');
+      if (!box) return;
+      box.innerHTML = '';
+      appendChatMessage('Sistem', 'Selamat datang di obrolan langsung NusantaraTV+! Gunakan bahasa yang sopan.', true);
+      for (let i = 0; i < 3; i++) {
+        appendChatMessage(
+          SAMPLE_USERS[i % SAMPLE_USERS.length],
+          SAMPLE_COMMENTS[i % SAMPLE_COMMENTS.length]
+        );
+      }
+
+      setInterval(() => {
+        if (document.hidden) return;
+        const user = SAMPLE_USERS[Math.floor(Math.random() * SAMPLE_USERS.length)];
+        const msg = SAMPLE_COMMENTS[Math.floor(Math.random() * SAMPLE_COMMENTS.length)];
+        appendChatMessage(user, msg);
+      }, 14000);
+    }
+
+    function appendChatMessage(sender, text, isSystem = false) {
+      const box = document.getElementById('chatMessages');
+      if (!box) return;
+
+      const div = document.createElement('div');
+      div.className = isSystem
+        ? 'bg-brand-500/10 border border-brand-500/20 rounded-xl p-2.5 text-xs text-zinc-300'
+        : 'bg-surface-850/80 border border-white/5 rounded-xl p-2.5';
+
+      const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      div.innerHTML = isSystem
+        ? `<span class="font-bold text-brand-500">📢 ${sender}:</span> ${escapeHtml(text)}`
+        : `
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="font-bold text-xs text-brand-accent">${escapeHtml(sender)}</span>
+            <span class="text-[10px] text-zinc-500">${timeStr}</span>
+          </div>
+          <p class="text-xs text-zinc-200 break-words">${escapeHtml(text)}</p>
+        `;
+
+      box.appendChild(div);
+      while (box.children.length > 40) {
+        box.removeChild(box.firstChild);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+      appendChatMessage('Anda', text);
+      input.value = '';
+    }
+
+    function sendQuickReaction(text) {
+      appendChatMessage('Anda', text);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const colors = {
+        success: 'bg-emerald-600/95 border-emerald-400/30 text-white',
+        error: 'bg-rose-600/95 border-rose-400/30 text-white',
+        info: 'bg-surface-800/95 border-white/15 text-zinc-100'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl backdrop-blur-md text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Jalankan aplikasi setelah seluruh elemen DOM selesai dimuat
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>

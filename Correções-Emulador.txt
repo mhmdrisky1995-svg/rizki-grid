@@ -1,0 +1,10 @@
+Devido ao Ultimate Ninja 6 mudar o nome do arquivo ELF, o PCSX2 para de detectar ele como o Ultimate Ninja 5 e então
+deixa de aplicar correções automáticas, então, devemos ativá-las manualmente. 
+(Procure as configurações equivalentes no seu emulador caso tenha esses problemas também no Android, no PS2 não ocorre por ser o hardware real)
+
+* Para corrigir linhas pretas em certos golpes e também iluminação bugada no Naruto Chibi do Menu.
+Antes, habilite as Configurações Avançadas em Ferramentas > Mostrar Configurações Avançadas, e depois
+Vá em Configurações > Propriedades do Jogo > Avançado > Modo de Fixação da VU1 e deixa em Extra + Preservar Sinal.
+
+* Para corrigir efeito de Bloom distorcido em resoluções altas.
+Vá em Configurações > Propriedades do Jogo > Gráficos > Renderização (Marque: Correções Manuais do Renderizador de Hardware) > Consertos de Ampliação > Native Scaling > Agressivo.

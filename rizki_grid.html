@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RIZKI GRID — Diagonal Photo Collage</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d31;--muted:#9aa8c2;--accent:#8b5cf6;--line:#2b3650}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#080c18,#15152b 55%,#101d2d);color:#f7f8ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{padding:22px 18px 14px;text-align:center}h1{margin:0;font-size:25px;letter-spacing:2px}header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+main{max-width:900px;margin:auto;padding:12px 14px 30px}.preview{background:#05070d;border:1px solid #303a55;border-radius:18px;padding:10px;box-shadow:0 16px 45px #0007}
+canvas{display:block;width:100%;height:auto;border-radius:10px;background:#20283b}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.card{background:#141c2e;border:1px solid var(--line);border-radius:15px;padding:14px}.wide{grid-column:1/-1}
+label{display:block;font-size:13px;color:#dce4f5;margin-bottom:8px;font-weight:600}input[type=file]{width:100%;font-size:12px;color:var(--muted)}input[type=range]{width:100%;accent-color:#a78bfa}input[type=color]{width:100%;height:38px;border:0;background:transparent}
+small{color:var(--muted);font-size:11px}.value{float:right;color:#c4b5fd;font-weight:700}
+.actions{display:flex;gap:10px;margin-top:14px}.btn{border:0;border-radius:12px;padding:13px 15px;font-weight:700;font-size:14px;cursor:pointer;flex:1}.primary{background:linear-gradient(100deg,#7c3aed,#4f46e5);color:white}.secondary{background:#25314a;color:#edf2ff}.btn:active{transform:scale(.98)}
+.note{color:var(--muted);font-size:12px;line-height:1.5;text-align:center;margin:14px 5px 0}
+@media(max-width:520px){.controls{grid-template-columns:1fr 1fr}.card{padding:11px}.btn{font-size:13px;padding:12px 8px}}
+</style>
+</head>
+<body>
+<header><h1>RIZKI <span style="color:#a78bfa">GRID</span></h1><p>Diagonal Photo Collage Studio</p></header>
+<main>
+  <section class="preview"><canvas id="canvas" width="1600" height="900"></canvas></section>
+  <section class="controls">
+    <div class="card wide">
+      <label for="photos">Pilih foto (2–8 foto)</label>
+      <input id="photos" type="file" accept="image/*" multiple>
+      <small id="photoInfo">Belum ada foto dipilih. Pilih beberapa foto dari galeri.</small>
+    </div>
+    <div class="card">
+      <label for="tilt">Kemiringan <span class="value" id="tiltVal">90</span></label>
+      <input id="tilt" type="range" min="0" max="220" value="90">
+    </div>
+    <div class="card">
+      <label for="gap">Garis pemisah <span class="value" id="gapVal">10</span></label>
+      <input id="gap" type="range" min="0" max="30" value="10">
+    </div>
+    <div class="card">
+      <label for="bg">Warna latar</label>
+      <input id="bg" type="color" value="#111827">
+    </div>
+    <div class="card">
+      <label for="ratio">Ukuran kanvas</label>
+      <select id="ratio" style="width:100%;padding:10px;border-radius:9px;background:#26334d;color:white;border:1px solid #40506e">
+        <option value="1600,900">Landscape 16:9</option>
+        <option value="1080,1080">Kotak 1:1</option>
+        <option value="1080,1350">Portrait 4:5</option>
+        <option value="1080,1920">Story 9:16</option>
+      </select>
+    </div>
+  </section>
+  <div class="actions">
+    <button class="btn secondary" id="reset">Atur ulang</button>
+    <button class="btn primary" id="save">Simpan PNG ↓</button>
+  </div>
+  <p class="note">Tips: gunakan foto dengan orientasi beragam agar kolase terlihat lebih hidup. Semua proses dilakukan di perangkatmu; foto tidak diunggah ke server.</p>
+</main>
+<script>
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const photoInput=document.getElementById('photos');
+let images=[];
+const $=id=>document.getElementById(id);
+function updateLabels(){$('tiltVal').textContent=$('tilt').value;$('gapVal').textContent=$('gap').value}
+function drawCover(img,x,y,w,h){
+ const scale=Math.max(w/img.width,h/img.height),sw=w/scale,sh=h/scale;
+ const sx=(img.width-sw)/2,sy=(img.height-sh)/2;
+ ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+}
+function render(){
+ updateLabels();
+ const W=canvas.width,H=canvas.height,n=Math.max(2,images.length||6);
+ ctx.fillStyle=$('bg').value;ctx.fillRect(0,0,W,H);
+ if(!images.length){
+   ctx.fillStyle='#aab6d0';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.font=`600 ${Math.max(24,W*.025)}px system-ui`;ctx.fillText('PILIH FOTO UNTUK MULAI',W/2,H/2);
+   ctx.font=`${Math.max(14,W*.012)}px system-ui`;ctx.fillText('RIZKI GRID • DIAGONAL COLLAGE',W/2,H/2+45);return;
+ }
+ const tilt=Number($('tilt').value)*W/1600,gap=Number($('gap').value)*W/1600;
+ // Each panel is a slanted quadrilateral, clipped independently.
+ for(let i=0;i<images.length;i++){
+   const leftTop=i*W/n+tilt/2, rightTop=(i+1)*W/n+tilt/2;
+   const leftBottom=i*W/n-tilt/2, rightBottom=(i+1)*W/n-tilt/2;
+   ctx.save();ctx.beginPath();
+   ctx.moveTo(leftTop+gap/2,0);ctx.lineTo(rightTop-gap/2,0);
+   ctx.lineTo(rightBottom-gap/2,H);ctx.lineTo(leftBottom+gap/2,H);ctx.closePath();ctx.clip();
+   drawCover(images[i],0,0,W,H);
+   ctx.restore();
+ }
+ if(gap>0){
+   ctx.strokeStyle='#f7f5ef';ctx.lineWidth=Math.max(2,gap*.55);ctx.lineJoin='round';
+   for(let i=1;i<images.length;i++){
+     ctx.beginPath();ctx.moveTo(i*W/n+tilt/2,0);ctx.lineTo(i*W/n-tilt/2,H);ctx.stroke();
+   }
+ }
+}
+photoInput.addEventListener('change',async e=>{
+ const files=[...e.target.files].filter(f=>f.type.startsWith('image/')).slice(0,8);
+ images=[];
+ for(const f of files){const url=URL.createObjectURL(f);const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});images.push(img)}
+ $('photoInfo').textContent=images.length?`${images.length} foto siap digunakan.`:'Belum ada foto dipilih.';
+ render();
+});
+['tilt','gap','bg'].forEach(id=>$(id).addEventListener('input',render));
+$('ratio').addEventListener('change',()=>{const [w,h]=$('ratio').value.split(',').map(Number);canvas.width=w;canvas.height=h;render()});
+$('reset').addEventListener('click',()=>{$('tilt').value=90;$('gap').value=10;$('bg').value='#111827';$('ratio').value='1600,900';canvas.width=1600;canvas.height=900;render()});
+$('save').addEventListener('click',()=>{if(!images.length){alert('Pilih foto terlebih dahulu.');return}const a=document.createElement('a');a.download='rizki-grid.png';a.href=canvas.toDataURL('image/png');a.click()});
+render();
+</script>
+</body></html>

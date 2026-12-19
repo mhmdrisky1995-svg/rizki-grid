@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071b14">
+<meta name="description" content="RIZKI PULSA - demo aplikasi isi ulang pribadi">
+<title>RIZKI PULSA</title>
+<style>
+:root{--bg:#071b14;--panel:#102b20;--panel2:#153a2a;--green:#29c477;--mint:#baf5d2;--muted:#9ab5a5;--white:#f5fff8;--line:#244936;--danger:#ffb4a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}.app{max-width:520px;margin:auto;min-height:100vh;padding:18px 16px 92px}
+header{display:flex;align-items:center;justify-content:space-between;margin:5px 0 20px}.brand{display:flex;align-items:center;gap:11px}.logo{width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,#32d487,#08794a);display:grid;place-items:center;font-size:22px;box-shadow:0 8px 22px #0a9d5b44}.brand h1{font-size:18px;letter-spacing:.5px;margin:0}.brand small{color:var(--muted);font-size:11px}.iconbtn{border:1px solid var(--line);background:var(--panel);color:white;border-radius:12px;padding:10px}
+.hero{background:linear-gradient(130deg,#15563b,#0b3424 65%,#09281c);border:1px solid #286746;border-radius:23px;padding:20px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:170px;height:170px;border:1px solid #ffffff18;border-radius:50%;right:-55px;top:-55px;box-shadow:0 0 0 22px #ffffff08,0 0 0 44px #ffffff05}.eyebrow{color:#c0ead1;font-size:12px}.balance{font-size:30px;font-weight:800;margin:8px 0 5px;letter-spacing:.3px}.demo{font-size:11px;color:#b8d9c5}.hero-actions{display:flex;gap:9px;margin-top:18px}.hero-actions button{border:0;border-radius:12px;padding:10px 13px;background:#d8ffea;color:#07321e;font-weight:700;font-size:12px}
+.notice{margin:14px 0;background:#3a2b16;border:1px solid #70552a;color:#ffe3ad;padding:11px 12px;border-radius:13px;font-size:11px;line-height:1.5}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:23px 2px 12px}.section-title h2{font-size:15px;margin:0}.section-title span{font-size:11px;color:var(--muted)}
+.services{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.service{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px 8px;text-align:center;color:white}.service .ico{font-size:23px;margin-bottom:7px}.service b{display:block;font-size:12px}.service small{font-size:10px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}.field{margin:12px 0}.field label{display:block;color:#c2d9ca;font-size:12px;margin-bottom:7px}.field input,.field select{width:100%;padding:13px;border-radius:12px;border:1px solid #315b43;background:#091f16;color:white;outline:none}.field input:focus,.field select:focus{border-color:var(--green)}.primary{width:100%;border:0;border-radius:13px;padding:14px;background:var(--green);color:#062817;font-weight:800;margin-top:8px}.secondary{border:1px solid var(--line);background:var(--panel2);color:white;border-radius:12px;padding:10px 13px}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.product{border:1px solid var(--line);background:#0a2117;border-radius:13px;padding:12px;text-align:left;color:white}.product strong{display:block;font-size:14px}.product small{display:block;color:var(--muted);font-size:11px;margin-top:5px}.product.selected{border:1px solid var(--green);background:#123b28;box-shadow:0 0 0 1px #29c47733}
+.hidden{display:none!important}.muted{color:var(--muted)}.history-item{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);gap:10px}.history-item:last-child{border:0}.history-item b{font-size:12px}.history-item small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#3a2b16;color:#ffe1a1;white-space:nowrap}
+nav{position:fixed;bottom:0;left:0;right:0;background:#081a13ee;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding:9px 8px calc(9px + env(safe-area-inset-bottom))}nav .navinner{width:100%;max-width:520px;display:grid;grid-template-columns:repeat(3,1fr)}nav button{border:0;background:none;color:var(--muted);font-size:10px;padding:6px}nav button span{display:block;font-size:19px;margin-bottom:3px}nav button.active{color:var(--mint)}
+.page{display:none}.page.active{display:block}.toast{position:fixed;left:50%;bottom:85px;transform:translateX(-50%);background:#e1ffed;color:#06331e;padding:11px 15px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 8px 25px #0005;z-index:10;max-width:90%;text-align:center}
+footer{text-align:center;color:#668474;font-size:10px;margin-top:22px}
+@media(min-width:520px){body{background:#04120c}.app{background:var(--bg);border-left:1px solid #183b29;border-right:1px solid #183b29}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">⚡</div><div><h1>RIZKI PULSA</h1><small>Isi ulang lebih mudah</small></div></div>
+ <button class="iconbtn" aria-label="Info" onclick="showToast('RIZKI PULSA versi demo pribadi')">ⓘ</button>
+</header>
+
+<main>
+<section id="home" class="page active">
+ <div class="hero">
+  <div class="eyebrow">Saldo demo</div><div class="balance" id="balance">Rp100.000</div>
+  <div class="demo">Saldo simulasi • bukan uang sungguhan</div>
+  <div class="hero-actions"><button onclick="go('buy')">＋ Isi pulsa</button><button onclick="go('history')">▤ Riwayat</button></div>
+ </div>
+ <div class="notice">⚠️ MODE DEMO: pembelian di aplikasi ini tidak mengirim pulsa, tidak memotong uang sungguhan, dan tidak terhubung ke distributor.</div>
+ <div class="section-title"><h2>Layanan</h2><span>Pilih kebutuhanmu</span></div>
+ <div class="services">
+  <button class="service" onclick="chooseType('Pulsa')"><div class="ico">📱</div><b>Pulsa</b><small>Isi ulang reguler</small></button>
+  <button class="service" onclick="chooseType('Paket Data')"><div class="ico">🌐</div><b>Paket Data</b><small>Internet</small></button>
+  <button class="service" onclick="chooseType('Token PLN')"><div class="ico">⚡</div><b>Token PLN</b><small>Simulasi saja</small></button>
+ </div>
+ <div class="section-title"><h2>Aktivitas terakhir</h2><span onclick="go('history')">Lihat semua →</span></div>
+ <div class="card" id="recent"><div class="muted" style="font-size:12px">Belum ada aktivitas. Coba simulasi pembelian.</div></div>
+</section>
+
+<section id="buy" class="page">
+ <div class="section-title"><h2>Simulasi pembelian</h2><span>Demo</span></div>
+ <div class="card">
+  <div class="field"><label>Jenis layanan</label><select id="type" onchange="renderProducts()"><option>Pulsa</option><option>Paket Data</option><option>Token PLN</option></select></div>
+  <div class="field"><label id="numberLabel">Nomor HP tujuan</label><input id="number" inputmode="numeric" maxlength="16" placeholder="Contoh: 081234567890"></div>
+  <div class="field" id="operatorField"><label>Operator</label><select id="operator"><option>Telkomsel</option><option>Indosat</option><option>XL</option><option>Tri</option><option>Smartfren</option></select></div>
+  <div class="field"><label>Pilih nominal / produk</label><div class="products" id="products"></div></div>
+  <div class="field"><label>Ringkasan</label><div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted" id="summaryName">Belum dipilih</span><b id="summaryPrice">Rp0</b></div></div>
+  <button class="primary" onclick="simulate()">SIMULASIKAN PEMBELIAN</button>
+ </div>
+ <div class="notice">Jangan masukkan PIN, kata sandi, kode OTP, atau data pembayaran. Ini hanya latihan antarmuka.</div>
+</section>
+
+<section id="history" class="page">
+ <div class="section-title"><h2>Riwayat aktivitas</h2><button class="secondary" onclick="clearHistory()">Hapus riwayat</button></div>
+ <div class="card" id="historyList"><div class="muted" style="font-size:12px">Belum ada transaksi demo.</div></div>
+</section>
+</main>
+<footer>RIZKI PULSA • Versi 1.0 • Aplikasi demo pribadi</footer>
+</div>
+<nav><div class="navinner">
+ <button class="active" data-page="home" onclick="go('home')"><span>⌂</span>Beranda</button>
+ <button data-page="buy" onclick="go('buy')"><span>＋</span>Beli</button>
+ <button data-page="history" onclick="go('history')"><span>▤</span>Riwayat</button>
+</div></nav>
+<div id="toast" class="toast hidden"></div>
+<script>
+const catalog={
+ "Pulsa":[["Pulsa 5.000",5000],["Pulsa 10.000",10000],["Pulsa 15.000",15000],["Pulsa 20.000",20000],["Pulsa 25.000",25000],["Pulsa 50.000",50000],["Pulsa 100.000",100000]],
+ "Paket Data":[["Paket 1 GB (demo)",10000],["Paket 3 GB (demo)",20000],["Paket 5 GB (demo)",30000],["Paket 10 GB (demo)",50000]],
+ "Token PLN":[["Token Rp20.000 (demo)",20000],["Token Rp50.000 (demo)",50000],["Token Rp100.000 (demo)",100000]]
+};
+let selected=null;
+let historyData=[];
+const rupiah=n=>"Rp"+Number(n).toLocaleString("id-ID");
+function go(page){
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===page));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ if(page==="history")renderHistory();
+ if(page==="home")renderRecent();
+}
+function chooseType(type){document.getElementById("type").value=type;renderProducts();go("buy")}
+function renderProducts(){
+ const type=document.getElementById("type").value;
+ const box=document.getElementById("products");
+ selected=null;
+ document.getElementById("summaryName").textContent="Belum dipilih";
+ document.getElementById("summaryPrice").textContent="Rp0";
+ document.getElementById("numberLabel").textContent=type==="Token PLN"?"Nomor meter / ID pelanggan (demo)":"Nomor HP tujuan";
+ document.getElementById("operatorField").classList.toggle("hidden",type==="Token PLN");
+ box.innerHTML="";
+ catalog[type].forEach((p,i)=>{
+  const btn=document.createElement("button");btn.className="product";
+  btn.innerHTML="<strong>"+p[0]+"</strong><small>"+rupiah(p[1])+"</small>";
+  btn.onclick=()=>{selected={name:p[0],price:p[1]};box.querySelectorAll(".product").forEach(x=>x.classList.remove("selected"));btn.classList.add("selected");document.getElementById("summaryName").textContent=p[0];document.getElementById("summaryPrice").textContent=rupiah(p[1])};
+  box.appendChild(btn);
+ });
+}
+function simulate(){
+ const type=document.getElementById("type").value;
+ const number=document.getElementById("number").value.trim();
+ if(!number){showToast("Masukkan nomor tujuan terlebih dahulu.");return}
+ if(!/^[0-9]{8,16}$/.test(number)){showToast("Nomor harus berisi 8–16 digit angka.");return}
+ if(!selected){showToast("Pilih nominal atau produk terlebih dahulu.");return}
+ const operator=type==="Token PLN"?"PLN":document.getElementById("operator").value;
+ const item={type,number,operator,name:selected.name,price:selected.price,date:new Date().toLocaleString("id-ID"),status:"SIMULASI"};
+ historyData.unshift(item);
+ renderHistory();renderRecent();
+ showToast("Simulasi tersimpan. Pulsa tidak dikirim dan saldo tidak dipotong.");
+ document.getElementById("number").value="";
+ go("history");
+}
+function renderHistory(){
+ const box=document.getElementById("historyList");
+ if(!historyData.length){box.innerHTML='<div class="muted" style="font-size:12px">Belum ada transaksi demo.</div>';return}
+ box.innerHTML=historyData.map(x=>`<div class="history-item"><div><b>${escapeHtml(x.name)} • ${escapeHtml(x.operator)}</b><small>${escapeHtml(x.number)} · ${escapeHtml(x.date)}</small></div><div style="text-align:right"><b>${rupiah(x.price)}</b><small class="pill">${x.status}</small></div></div>`).join("");
+}
+function renderRecent(){
+ const box=document.getElementById("recent");
+ if(!historyData.length){box.innerHTML='<div class="muted" style="font-size:12px">Belum ada aktivitas. Coba simulasi pembelian.</div>';return}
+ const x=historyData[0];
+ box.innerHTML=`<div class="history-item"><div><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.operator)} · ${escapeHtml(x.number)}</small></div><div style="text-align:right"><b>${rupiah(x.price)}</b><small class="pill">SIMULASI</small></div></div>`;
+}
+function clearHistory(){if(!historyData.length){showToast("Riwayat masih kosong.");return}if(confirm("Hapus semua riwayat demo?")){historyData=[];renderHistory();renderRecent();showToast("Riwayat demo dihapus.")}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+let toastTimer;
+function showToast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.add("hidden"),3000)}
+renderProducts();
+</script>
+</body>
+</html>
